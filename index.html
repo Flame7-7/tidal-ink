@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidal Ink — Seascape studio</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f6f4eb;color:#122f39;margin:auto;width:min(1150px,90%);font:16px system-ui}
+header,footer,label,.row{display:flex;align-items:center;justify-content:space-between}
+header,footer{padding:22px 0;border-bottom:1px solid}
+small,footer,output{font:12px monospace;letter-spacing:1.3px;text-transform:uppercase}
+strong{font: bold 29px Georgia;letter-spacing:-1px}
+main{display:grid;grid-template-columns:1fr 290px;gap:6%;align-items:center;margin:5vh 0}
+#art{box-shadow:0 14px 30px #132b3526}
+svg{display:block;width:100%;height:auto}
+h1{font:normal 44px/1 Georgia;letter-spacing:-2px;margin:0}
+p{line-height:1.5;color:#516365;margin:12px 0 28px}
+label{font-weight:600;font-size:14px;margin:20px 0 9px}
+input,button,select{font:inherit;background:transparent;color:inherit;border:1px solid #9fa8a2;border-radius:5px;padding:11px;width:100%;min-width:0}
+button,select,input[type=range]{cursor:pointer}
+button:hover,select:hover{border-color:currentColor}
+input[type=range]{accent-color:#166467;margin:0;padding:0}
+.row{gap:8px}
+#shuffle{width:52px;font-size:23px;padding:6px}
+#save{background:#122f39;color:white;margin-top:24px;padding:14px;font-weight:600}
+#save:hover{background:#176461}
+#reset{border:none;text-decoration:underline;text-underline-offset:4px;font-size:14px}
+footer{border-top:1px solid;border-bottom:0}
+@media(max-width:800px){main{display:block;margin:24px 0}section{margin-top:32px}h1{font-size:36px}small,footer{font-size:10px}}
+</style>
+<header><strong>≋ Tidal Ink</strong><small>Seascape studio</small></header>
+<main>
+<div id="art"></div>
+<section>
+<h1>Shape the tide</h1>
+<p>Type a phrase to draw a coastline. The same words and settings always bring you back.</p>
+<label for="phrase">Your phrase</label>
+<div class="row"><input id="phrase" maxlength="80" value="After the monsoon"><button id="shuffle" aria-label="Random phrase" title="Random phrase">⤨</button></div>
+<label for="swell">Swell <output id="heightValue"></output></label>
+<input type="range" id="swell" min="0" max="100" value="65">
+<label for="lines">Wave lines <output id="countValue"></output></label>
+<input type="range" id="lines" min="15" max="95" value="54">
+<label for="palette">Ink &amp; paper</label>
+<select id="palette"><option>Vermilion &amp; indigo</option><option>Moonlit jade</option><option>Desert rose</option><option>Black tea</option></select>
+<button id="save">↓ &nbsp; Save SVG print</button>
+<button id="reset">Reset settings</button>
+</section>
+</main>
+<footer><span id="edition"></span><span>5 × 4 &nbsp; / &nbsp; Vector</span></footer>
+<script>
+const inks = [
+  ['#f8e9cb','#112e48','#f3512c','#36738a'],
+  ['#102e33','#92d5bd','#ffe49a','#438e89'],
+  ['#ffe2ce','#641c42','#ec6264','#b8545a'],
+  ['#f5eedb','#29251f','#a87944','#75654f']
+];
+
+function seedOf(phrase) {
+  let seed = 2166136261;
+  for (const c of phrase.normalize()) seed = Math.imul(seed ^ c.codePointAt(0), 16777619);
+  return seed >>> 0;
+}
+
+function printSVG(seed, swell, lines, palette) {
+  let state = seed;
+  function random() {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  }
+  const [paper, ink, sun, mist] = inks[palette];
+  const cx = Math.round(270 + random()*460);
+  const cy = Math.round(210 + random()*85);
+  const parts = [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="800" viewBox="0 0 1000 800" role="img" aria-label="A round sun above layered hills and rolling waves">',
+    '<rect width="1000" height="800" fill="'+paper+'"/>',
+    '<clipPath id="frame"><rect x="36" y="36" width="928" height="728"/></clipPath>',
+    '<g clip-path="url(#frame)">',
+    '<circle cx="'+cx+'" cy="'+cy+'" r="146" fill="'+sun+'"/>'
+  ];
+  function path(d, stroke, width, fill='none') {
+    parts.push('<path d="'+d+'" stroke="'+stroke+'" stroke-width="'+width+'" fill="'+fill+'"/>');
+  }
+  for(let i=0;i<42;i++) {
+    const x = Math.round(random()*980), y = Math.round(210+random()*175);
+    path('M'+x+' '+y+'h'+Math.round(15+random()*155),paper,1+random()*3);
+  }
+  for(let i=0;i<7;i++) {
+    const x = Math.round((cx>500?125:675)+random()*200);
+    const y = Math.round(90+random()*105);
+    const w = 7+Math.round(random()*13);
+    path('M'+x+' '+y+'q'+w+' -5 '+w+' 6q4 -11 '+w+' -10',ink,2.5);
+  }
+
+  // Paint back to front. Filled contours hide the lines behind each crest.
+  const {sin,cos} = Math;
+  for(let ridge=0;ridge<3;ridge++) {
+    const phase=random()*6;
+    let d='M0 800';
+    for(let x=0;x<=1000;x+=4) {
+      const y=350+ridge*44+42*sin(x/142+phase)+14*cos(x/37+phase)+random()*5;
+      d+='L'+x+' '+Math.round(y);
+    }
+    path(d+'V800Z',paper,2,[mist,ink,mist][ridge]);
+  }
+  const a=random()*6, b=random()*6, c=random()*6;
+  const frequency=80+random()*64;
+  for(let i=0;i<lines;i++) {
+    const t=i/(lines-1);
+    let d='M0 900';
+    for(let x=0;x<=1000;x+=5) {
+      const u=x/frequency+2*sin(t*4+a);
+      const wave=sin(u+a+4*t)+0.48*cos(x/54+b-6*t)+0.19*sin(x/25+c+9*t);
+      const y=438+416*t+swell*wave*(0.65+0.28*cos(t*10+b));
+      d+='L'+x+' '+y.toFixed(1);
+    }
+    path(d+'V900Z',paper,2.6+1.6*sin(t*15+a),ink);
+  }
+  return parts.join('')+'</g></svg>';
+}
+
+const get = id => document.getElementById(id);
+const phrase=get('phrase'), swell=get('swell'), lines=get('lines'), palette=get('palette');
+let svg;
+function draw() {
+  const seed=seedOf(phrase.value);
+  get('heightValue').value=swell.value+'%';
+  get('countValue').value=lines.value;
+  get('edition').textContent='Print / '+seed.toString(16).padStart(8,'0');
+  svg=printSVG(seed,+swell.value,+lines.value,palette.selectedIndex);
+  get('art').innerHTML=svg;
+}
+for(const field of [phrase,swell,lines,palette]) field.oninput=draw;
+get('shuffle').onclick=()=>{
+  const pick=words=>words[Math.floor(Math.random()*words.length)];
+  const first=['Silent','Silver','Lost','Winter','Glass','Amber','Midnight','Distant'];
+  const last=['harbor','rain','reef','current','islands','echoes','passage','lagoon'];
+  const previous=phrase.value;
+  do { phrase.value=pick(first)+' '+pick(last); } while(phrase.value===previous);
+  draw();
+};
+get('reset').onclick=()=>{
+  for(const field of [phrase,swell,lines]) field.value=field.defaultValue;
+  palette.selectedIndex=0;
+  draw();
+};
+get('save').onclick=()=>{
+  const link=document.createElement('a');
+  link.download='tidal-'+seedOf(phrase.value)+'-'+swell.value+'-'+lines.value+'-'+palette.selectedIndex+'.svg';
+  link.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
+draw();
+</script>
+</html>
